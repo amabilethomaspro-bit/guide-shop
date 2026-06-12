@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Plan Intermarché Montbrison — Carreaux</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, sans-serif; background: #f0f0f0; padding: 16px; }
+  h1 { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .subtitle { font-size: 11px; color: #666; margin-bottom: 12px; }
+  .wrap { overflow-x: auto; }
+
+  table { border-collapse: collapse; }
+  th, td {
+    border: 1px solid #ccc;
+    width: 30px; min-width: 30px; height: 22px;
+    text-align: center; vertical-align: middle;
+    font-size: 7px; font-weight: 600;
+    white-space: nowrap; cursor: default;
+  }
+  th {
+    background: #2d2d2d; color: #fff; font-size: 7px;
+    position: sticky; top: 0; z-index: 2;
+    border-color: #555;
+  }
+
+  .rownum { background: #e5e7eb; color: #6b7280; font-size: 7px; font-weight: 400;
+            width: 18px; min-width: 18px; }
+  .caisse  { background: #374151; color: #fff; font-size: 7px; font-weight: 700;
+             width: 30px; min-width: 30px; }
+  .entree  { background: #16a34a; color: #fff; font-weight: 800; font-size: 8px; }
+  .sortie  { background: #dc2626; color: #fff; font-weight: 800; font-size: 8px; }
+  .corridor{ background: #f9fafb; color: #d1d5db; font-size: 6px; border-color: #e5e7eb; }
+
+  /* Rayons */
+  .CR { background: #fef9c3; color: #713f12; }
+  .BO { background: #fee2e2; color: #7f1d1d; }
+  .PO { background: #dbeafe; color: #1e3a5f; }
+  .BL { background: #f3e8ff; color: #4a044e; }
+  .E1 { background: #ffedd5; color: #7c2d12; }
+  .E2 { background: #fef08a; color: #713f12; }
+  .E3 { background: #dcfce7; color: #14532d; }
+  .BI { background: #a7f3d0; color: #064e3b; }
+  .HY { background: #cffafe; color: #164e63; }
+  .EN { background: #ede9fe; color: #4c1d95; }
+  .AN { background: #fce7f3; color: #831843; }
+  .BZ { background: #e5e7eb; color: #374151; }
+  .SU { background: #bfdbfe; color: #1e3a8a; }
+  .BS { background: #fed7aa; color: #7c2d12; }
+  .EA { background: #bae6fd; color: #0c4a6e; }
+  .FL { background: #bbf7d0; color: #14532d; }
+
+  td:hover { filter: brightness(0.88); outline: 2px solid #555; z-index: 1; position: relative; }
+
+  /* Legend */
+  .legend { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 14px; }
+  .leg { display: flex; align-items: center; gap: 5px; font-size: 10.5px;
+         background: #fff; border: 1px solid #ddd; border-radius: 5px;
+         padding: 3px 7px; }
+  .leg-dot { width: 13px; height: 13px; border-radius: 3px; border: 1px solid #ccc; flex-shrink: 0; }
+
+  /* Recap */
+  .recap { margin-top: 14px; font-size: 10.5px; line-height: 2; color: #333; }
+  .recap b { color: #111; }
+  .recap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 2px; }
+</style>
+</head>
+<body>
+
+<h1>🏪 Plan Intermarché Montbrison — Positionnement Rayons & Carreaux</h1>
+<p class="subtitle">2 carreaux d'écart entre chaque rayon — 30 colonnes × 28 lignes — Hover = détail</p>
+
+<div class="wrap">
+  <table id="grid"></table>
+</div>
+
+<div class="legend" id="legend"></div>
+<div class="recap" id="recap"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════
+// CONFIGURATION DU PLAN
+// Colonnes 1–30 (store), ligne spéciale gauche = Caisses/Entrée/Sortie
+// Lignes 1–26 = plancher, 27 = Sortie, 28 = Entrée
+// Corridors = 2 carreaux entre chaque rayon (H et V)
+// ═══════════════════════════════════════════════════════════════════════════
+
+const COLS = 32;
+const ROWS = 28;
+
+// Rayons : colonnes et lignes en base-1 (1 = première col/ligne du store)
+// Cols 1-2 = couloir entre caisses et premiers rayons (2 carreaux d'écart)
+const RAYONS = [
+
+  // ── MUR DU FOND — comptoirs frais (lignes 1–4) ────────────────────────
+  // gap cols 1-2 (couloir caisses→rayon) | gap 2 cols entre chaque rayon
+  { code:'3D-CR', nom:'Crémerie',         cls:'CR', c1:3,  c2:5,  r1:1,  r2:4  },  //  3×4 = 12 C
+  // gap cols 6-7
+  { code:'3D-BO', nom:'Boucherie',         cls:'BO', c1:8,  c2:12, r1:1,  r2:4  },  //  5×4 = 20 C
+  // gap cols 13-14
+  { code:'3D-PO', nom:'Poissonnerie',      cls:'PO', c1:15, c2:18, r1:1,  r2:4  },  //  4×4 = 16 C
+  // gap cols 19-20
+  { code:'3D-BL', nom:'Boulangerie',       cls:'BL', c1:21, c2:30, r1:1,  r2:4  },  // 10×4 = 40 C
+  // gap cols 31-32 (mur droit)
+
+  // ── ALLÉES CENTRALES — rayons doubles (lignes 7–20) ───────────────────
+  // Corridor V : lignes 5-6 (haut) et 21-22 (bas)
+  // gap cols 1-2 (couloir caisses→rayon) | gap 2 cols entre chaque allée
+  { code:'3D-E1', nom:'Épicerie sèche 1',  cls:'E1', c1:3,  c2:4,  r1:7,  r2:20 },  //  2×14 = 28 C
+  // gap 5-6
+  { code:'3D-E2', nom:'Épicerie sèche 2',  cls:'E2', c1:7,  c2:8,  r1:7,  r2:20 },  //  2×14 = 28 C
+  // gap 9-10
+  { code:'3D-E3', nom:'Épicerie sèche 3',  cls:'E3', c1:11, c2:12, r1:7,  r2:20 },  //  2×14 = 28 C
+  // gap 13-14
+  { code:'3D-BI', nom:'Bio',               cls:'BI', c1:15, c2:16, r1:7,  r2:20 },  //  2×14 = 28 C
+  // gap 17-18
+  { code:'3D-HY', nom:'Hygiène',           cls:'HY', c1:19, c2:20, r1:7,  r2:20 },  //  2×14 = 28 C
+  // gap 21-22
+  { code:'3D-EN', nom:'Entretien',         cls:'EN', c1:23, c2:24, r1:7,  r2:20 },  //  2×14 = 28 C
+  // gap 25-26
+  { code:'3D-AN', nom:'Animaux',           cls:'AN', c1:27, c2:28, r1:7,  r2:20 },  //  2×14 = 28 C
+  // gap 29-30
+  { code:'3D-BZ', nom:'Bazar',             cls:'BZ', c1:31, c2:32, r1:7,  r2:20 },  //  2×14 = 28 C
+
+  // ── FOND BAS — côté entrée (lignes 23–26) ────────────────────────────
+  // Corridor V : lignes 21-22 (haut) ; bas = mur entrée
+  // gap cols 1-2 (couloir caisses→rayon) | gap 2 cols entre chaque section
+  { code:'3D-BS', nom:'Boissons',          cls:'BS', c1:3,  c2:7,  r1:23, r2:26 },  //  5×4 = 20 C
+  // gap 8-9
+  { code:'3D-SU', nom:'Surgelés',          cls:'SU', c1:10, c2:15, r1:23, r2:26 },  //  6×4 = 24 C
+  // gap 16-17
+  { code:'3D-EA', nom:'Eaux',              cls:'EA', c1:18, c2:22, r1:23, r2:26 },  //  5×4 = 20 C
+  // gap 23-24
+  { code:'3D-FL', nom:'Fruits & Légumes',  cls:'FL', c1:25, c2:32, r1:23, r2:26 },  //  8×4 = 32 C ← près entrée
+];
+
+// ── Numérotation carreaux (gauche→droite, haut→bas dans le rayon) ────────
+const grid = {};
+for (const r of RAYONS) {
+  let n = 1;
+  for (let row = r.r1; row <= r.r2; row++) {
+    if (!grid[row]) grid[row] = {};
+    for (let col = r.c1; col <= r.c2; col++) {
+      grid[row][col] = { code: r.code, cls: r.cls, num: n++, nom: r.nom };
+    }
+  }
+  r.total = n - 1;
+}
+
+// ── Rendu de la table ─────────────────────────────────────────────────────
+const table = document.getElementById('grid');
+
+// En-tête colonnes
+const headTr = document.createElement('tr');
+headTr.innerHTML = '<th style="width:18px;min-width:18px"> </th><th style="width:30px;min-width:30px">⬛</th>';
+for (let c = 1; c <= COLS; c++) {
+  headTr.innerHTML += `<th>${c}</th>`;
+}
+table.appendChild(headTr);
+
+// Lignes
+for (let r = 1; r <= ROWS; r++) {
+  const tr = document.createElement('tr');
+
+  // Numéro de ligne
+  const tdNum = document.createElement('td');
+  tdNum.className = 'rownum';
+  tdNum.textContent = r;
+  tr.appendChild(tdNum);
+
+  // Colonne spéciale (Caisses / Sortie / Entrée)
+  const tdSpec = document.createElement('td');
+  if (r <= 26) {
+    tdSpec.className = 'caisse'; tdSpec.textContent = '999'; tdSpec.title = 'Caisse';
+  } else if (r === 27) {
+    tdSpec.className = 'sortie'; tdSpec.textContent = '0,2'; tdSpec.title = 'SORTIE';
+  } else {
+    tdSpec.className = 'entree'; tdSpec.textContent = '0,1'; tdSpec.title = 'ENTRÉE';
+  }
+  tr.appendChild(tdSpec);
+
+  // Cellules store
+  for (let c = 1; c <= COLS; c++) {
+    const td = document.createElement('td');
+    if (grid[r] && grid[r][c]) {
+      const cell = grid[r][c];
+      td.className = cell.cls;
+      td.textContent = 'C' + cell.num;
+      td.title = `Col ${c} · Ligne ${r} | ${cell.nom} (${cell.code}) — Carreau ${cell.num}`;
+    } else if (r === 27 || r === 28) {
+      td.className = 'entree'; td.style.background = '#f0fdf4'; td.style.color = '#bbf7d0';
+    } else {
+      // Corridor ou mur
+      td.className = 'corridor';
+      const isCorridorV = (r === 5 || r === 6 || r === 21 || r === 22);
+      if (isCorridorV) {
+        td.textContent = '·';
+        td.title = 'Couloir';
+      }
+    }
+    tr.appendChild(td);
+  }
+
+  table.appendChild(tr);
+}
+
+// ── Légende ───────────────────────────────────────────────────────────────
+const legendEl = document.getElementById('legend');
+for (const r of RAYONS) {
+  legendEl.innerHTML += `
+    <div class="leg">
+      <div class="leg-dot ${r.cls}"></div>
+      <b>${r.code}</b>&nbsp;${r.nom}&nbsp;<span style="color:#888">(C1–C${r.total})</span>
+    </div>`;
+}
+
+// ── Récapitulatif ─────────────────────────────────────────────────────────
+const recapEl = document.getElementById('recap');
+const items = RAYONS.map(r =>
+  `<span><b>${r.code}</b> ${r.nom} : cols <b>${r.c1}–${r.c2}</b> · lignes <b>${r.r1}–${r.r2}</b> → <b>C1–C${r.total}</b></span>`
+).join('<br>');
+recapEl.innerHTML = `
+  <p style="margin-bottom:6px;font-weight:700">Récapitulatif :</p>
+  <div class="recap-grid">${items}</div>
+  <p style="margin-top:8px;color:#555;font-size:10px">
+    <b>Corridors horizontaux</b> : 2 cols entre chaque rayon &nbsp;|&nbsp;
+    <b>Corridors verticaux</b> : lignes 5–6 (fond↔allées) · lignes 21–22 (allées↔entrée)<br>
+    <b>999</b> = Caisses &nbsp;|&nbsp; <b>0,2</b> = Sortie &nbsp;|&nbsp; <b>0,1</b> = Entrée
+  </p>`;
+</script>
+</body>
+</html>
