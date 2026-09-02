@@ -1,0 +1,48 @@
+name: Supabase keep-alive
+
+# Le tier gratuit Supabase met le projet en pause apres 7 jours d'inactivite.
+# Ce workflow envoie une requete REST tous les 2 jours pour generer de
+# l'activite et empecher la mise en pause, ce qui garde le lien public vivant.
+#
+# La cle anon n'est PAS stockee ici : elle est extraite au runtime depuis
+# main.dart.js (deja present dans le repo). C'est une cle publique par design,
+# protegee par les policies RLS cote base.
+
+on:
+  schedule:
+    - cron: "0 8 */2 * *"   # tous les 2 jours a 08:00 UTC
+  workflow_dispatch:          # lancement manuel depuis l'onglet Actions
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Ping Supabase REST
+        env:
+          SUPABASE_URL: "https://kffqydmaglxqyfztffjh.supabase.co"
+        run: |
+          set -e
+          # Extrait la cle anon (JWT dont le payload contient le role "anon")
+          # depuis le build web deja committe.
+          KEY=$(grep -oE 'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+' main.dart.js | sort -u | head -n1)
+          if [ -z "${KEY}" ]; then
+            echo "::error::Cle anon introuvable dans main.dart.js."
+            exit 1
+          fi
+
+          # Requete sur une vraie table pour generer une activite base de donnees.
+          # Un 200 ou meme un 404 comptent comme activite : le but est de reveiller
+          # le projet, pas de recuperer des donnees.
+          code=$(curl -sS -o /dev/null -w "%{http_code}" \
+            -H "apikey: ${KEY}" \
+            -H "Authorization: Bearer ${KEY}" \
+            "${SUPABASE_URL}/rest/v1/produits?select=*&limit=1")
+          echo "Supabase a repondu HTTP ${code}"
+          if [ "${code}" = "000" ]; then
+            echo "::error::Aucune reponse de Supabase (projet injoignable)."
+            exit 1
+          fi
+          echo "Keep-alive OK — le projet est actif."
